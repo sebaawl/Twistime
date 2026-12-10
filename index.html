@@ -78,7 +78,10 @@
     .session-select:focus { outline:2px solid rgba(245,158,11,.5); outline-offset:2px; }
     
     .inspection-count { color:var(--amber); }
-    .scramble-wrap { width:min(100%,760px); display:grid; grid-template-columns:minmax(0,1fr); align-items:center; justify-items:center; gap:0; margin:18px auto 0; padding:0; border:0; border-radius:0; background:transparent; }
+    .scramble-wrap { width:min(100%,900px); display:flex; align-items:center; justify-content:center; margin:18px auto 0; padding:0; border:0; border-radius:0; background:transparent; }
+    .scramble-copy { width:100%; max-width:900px; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; text-align:center; }
+    .scramble-heading { justify-content:center; text-align:center; }
+    .scramble { display:block; width:100%; max-width:100%; white-space:nowrap; overflow-x:auto; overflow-y:hidden; text-overflow:clip; scrollbar-width:none; font-size:clamp(9px,1.8vw,18px); line-height:1.6; text-align:center; }
     .scramble-copy { min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; text-align:center; }
     .scramble-heading { display:flex; align-items:center; justify-content:center; gap:9px; width:100%; color:var(--muted); font-size:10px; font-weight:700; letter-spacing:.15em; text-transform:uppercase; }
     .scramble { width:100%; font-size:clamp(16px,2vw,21px); line-height:1.9; color:#E3E3E8; text-align:center; letter-spacing:.025em; overflow-wrap:anywhere; }
@@ -258,8 +261,9 @@
     }
     @media (max-width:480px) {
       .app-shell { width:calc(100% - 24px); }
-      .scramble-wrap { grid-template-columns:minmax(0,1fr) 142px; gap:10px; padding:13px 11px; }
-      .scramble { font-size:clamp(13px,3.4vw,16px); line-height:1.8; text-align:center; }
+      .scramble-wrap { width:100%; display:flex; justify-content:center; padding:0; }
+      .scramble-copy { width:100%; max-width:100%; }
+      .scramble { width:100%; font-size:clamp(9px,2.4vw,13px); line-height:1.6; white-space:nowrap; text-align:center; }
       .scramble-net { height:118px; }
       .scramble-cube { padding-left:8px; }
       .timer-stage { min-height:clamp(360px,52vh,500px); }
@@ -271,7 +275,7 @@
       .header-inspection { gap:5px; font-size:9px; }
       .header-inspection .switch { transform:scale(.76); margin:0 -3px; }
       .settings-trigger { width:36px; height:36px; }
-      .scramble-wrap { margin-top:12px; grid-template-columns:minmax(0,1fr) 118px; }
+      .scramble-wrap { margin-top:12px; grid-template-columns:1fr; }
       .stat-card { min-height:119px; padding:16px; }
       .chart-card,.history-card { padding:17px; }
       #progressChart { height:175px; }
