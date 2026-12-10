@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0A0A0A" />
+  <title>cubed — timer & algorithms</title>
+  <link rel="preload" href="fonts/SofiaPro-Regular.otf" as="font" type="font/otf" crossorigin />
+  <link rel="preload" href="fonts/SofiaPro-Medium.otf" as="font" type="font/otf" crossorigin />
+  <script src="https://cdn.cubing.net/v0/js/cubing/twisty" type="module" defer></script>
+  <style>
+    @font-face { font-family: 'Sofia Pro'; src: url('fonts/SofiaPro-Light.otf') format('opentype'); font-weight: 300; font-style: normal; font-display: swap; }
+    @font-face { font-family: 'Sofia Pro'; src: url('fonts/SofiaPro-Regular.otf') format('opentype'); font-weight: 400; font-style: normal; font-display: swap; }
+    @font-face { font-family: 'Sofia Pro'; src: url('fonts/SofiaPro-Medium.otf') format('opentype'); font-weight: 500; font-style: normal; font-display: swap; }
+    @font-face { font-family: 'Sofia Pro'; src: url('fonts/SofiaPro-Semibold.otf') format('opentype'); font-weight: 600; font-style: normal; font-display: swap; }
+    @font-face { font-family: 'Sofia Pro'; src: url('fonts/SofiaPro-Bold.otf') format('opentype'); font-weight: 700 900; font-style: normal; font-display: swap; }
+    :root {
+      color-scheme: dark;
+      --bg: #0A0A0A;
+      --card: #141414;
+      --card-2: #191919;
+      --line: rgba(255,255,255,.08);
+      --line-strong: rgba(255,255,255,.13);
+      --white: #F5F5F7;
+      --muted: #8E8E93;
+      --muted-2: #626269;
+      --amber: #F59E0B;
+      --green: #10B981;
+      --red: #EF4444;
+      --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      --sans: 'Sofia Pro', system-ui, sans-serif;
+      --nav-h: 70px;
+    }
+    * { box-sizing: border-box; }
+    html { background: var(--bg); scroll-behavior: smooth; }
+    body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--white); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+    button, input, textarea, select { font: inherit; }
+    button { color: inherit; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid rgba(245,158,11,.7); outline-offset: 3px; }
+    .mono, .timer-display, .scramble, .algorithm-text, .stat-number, .history-time { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .app-shell { width: min(100% - 40px, 1100px); margin: 0 auto; padding: 34px 0 calc(var(--nav-h) + 42px); }
+    .topbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:42px; }
+    .topbar-actions { display:flex; align-items:center; gap:14px; }
+    .settings-trigger { width:40px; height:40px; border-radius:12px; }
+    .settings-trigger svg { width:19px; height:19px; }
+    .brand { display:flex; align-items:center; gap:11px; font-weight:800; letter-spacing:-.06em; font-size:19px; }
+    .topbar > .brand { display:none; }
+    .settings-brand { margin-bottom:18px; font-size:17px; }
+    .scramble { appearance:none; border:0; padding:0; background:transparent; cursor:pointer; }
+    .scramble:hover { color:#fff; }
+    .scramble-modal { width:min(100%,480px); background:#111; border:1px solid var(--line-strong); border-radius:22px; box-shadow:0 24px 100px rgba(0,0,0,.65); padding:22px; }
+    .scramble-modal-player { display:block; width:100%; height:245px; margin:12px auto 4px; --twisty-player-background:transparent; }
+    .scramble-modal-alg { color:#E3E3E8; font-family:var(--mono); font-size:12px; line-height:1.9; text-align:center; overflow-wrap:anywhere; margin-top:12px; }
+    .brand-mark { width:27px; height:27px; display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); gap:2px; transform:rotate(-8deg); }
+    .brand-mark i { border-radius:2px; background:#F5F5F7; opacity:.92; }
+    .brand-mark i:nth-child(2), .brand-mark i:nth-child(4), .brand-mark i:nth-child(8) { opacity:.35; }
+    .top-meta { color:var(--muted); font-size:11px; letter-spacing:.13em; text-transform:uppercase; }
+    .view { display:none; animation: viewIn .28s ease both; }
+    .view.active { display:block; }
+    @keyframes viewIn { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:translateY(0); } }
+    .eyebrow { color:var(--muted); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.15em; }
+    .page-heading { display:flex; justify-content:space-between; align-items:flex-end; gap:18px; margin-bottom:25px; }
+    h1 { margin:7px 0 0; font-size:clamp(29px,4vw,42px); line-height:1.1; letter-spacing:-.06em; font-weight:700; }
+    h2 { margin:0; font-size:19px; letter-spacing:-.04em; }
+    p { margin:0; }
+    .subtle { color:var(--muted); }
+    .tiny { font-size:11px; }
+    .pill { display:inline-flex; align-items:center; justify-content:center; gap:7px; border:1px solid var(--line); border-radius:999px; background:transparent; padding:9px 14px; color:var(--muted); font-size:12px; font-weight:600; cursor:pointer; transition:background .18s,border-color .18s,color .18s,transform .18s; white-space:nowrap; }
+    .pill:hover { color:var(--white); border-color:var(--line-strong); background:rgba(255,255,255,.04); }
+    .pill:active { transform:scale(.97); }
+    .pill.active { color:var(--white); background:#242424; border-color:rgba(255,255,255,.16); }
+    .pill.danger { color:var(--red); border-color:rgba(239,68,68,.22); }
+    .pill.danger:hover { background:rgba(239,68,68,.09); }
+    .pill.accent { color:var(--amber); border-color:rgba(245,158,11,.28); }
+    .icon-btn { display:inline-grid; place-items:center; width:34px; height:34px; border:1px solid var(--line); border-radius:50%; background:transparent; color:var(--muted); cursor:pointer; transition:.18s; }
+    .icon-btn:hover { color:var(--white); background:rgba(255,255,255,.06); }
+    .icon-btn svg { width:15px; height:15px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:19px; }
+    .timer-top { position:relative; display:flex; align-items:center; flex-direction:column; gap:0; padding-top:2px; }
+    .header-session { display:flex; align-items:center; justify-content:center; margin-left:auto; margin-right:18px; }
+    .session-switch { display:flex; justify-content:center; width:100%; }
+    .session-select { appearance:none; min-width:164px; border:1px solid var(--line); border-radius:999px; background:#141414; color:var(--white); padding:10px 38px 10px 16px; font-size:12px; font-weight:650; cursor:pointer; text-align:center; text-align-last:center; background-image:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="%238E8E93" stroke-width="2"%3E%3Cpath d="m6 9 6 6 6-6"/%3E%3C/svg%3E'); background-repeat:no-repeat; background-position:right 14px center; }
+    .session-select:focus { outline:2px solid rgba(245,158,11,.5); outline-offset:2px; }
+    
+    .inspection-count { color:var(--amber); }
+    .scramble-wrap { width:min(100%,900px); display:grid; grid-template-columns:minmax(0,1fr) 220px; align-items:center; gap:22px; margin:18px auto 0; padding:0; border:0; border-radius:0; background:transparent; }
+    .scramble-copy { min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; text-align:center; }
+    .scramble-heading { display:flex; align-items:center; justify-content:center; gap:9px; width:100%; color:var(--muted); font-size:10px; font-weight:700; letter-spacing:.15em; text-transform:uppercase; }
+    .scramble { width:100%; font-size:clamp(16px,2vw,21px); line-height:1.9; color:#E3E3E8; text-align:center; letter-spacing:.025em; overflow-wrap:anywhere; }
+    .scramble-refresh { flex:0 0 auto; }
+    .scramble-cube { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-width:0; padding:4px 6px; border-left:0; }
+    .scramble-cube-label { color:var(--muted); font-size:9px; font-weight:700; letter-spacing:.13em; text-transform:uppercase; text-align:center; }
+    .scramble-net { display:block; width:100%; height:150px; --twisty-player-background:transparent; }
+    .scramble-cube-note { color:var(--muted-2); font-size:9px; text-align:center; }
+    .timer-stage { min-height:clamp(390px,55vh,590px); width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; user-select:none; -webkit-user-select:none; touch-action:pan-y; cursor:pointer; border-radius:26px; margin:0 auto; max-width:900px; }
+    .timer-stage:focus { outline:none; }
+    .header-inspection { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:10px; font-weight:650; letter-spacing:.07em; text-transform:uppercase; white-space:nowrap; cursor:pointer; }
+    .header-inspection .switch { transform:scale(.82); transform-origin:center; }
+    .timer-display { font-size:clamp(82px,15vw,150px); line-height:1; font-weight:500; letter-spacing:-.095em; color:var(--white); transition:color .14s ease, transform .32s cubic-bezier(.2,.8,.2,1); text-align:center; transform:scale(1); transform-origin:center; will-change:transform; }
+    .timer-display.holding { color:var(--amber); transform:scale(.86); }
+    .timer-display.inspection-hold { animation:inspectionPress .32s ease-in-out infinite alternate; }
+    @keyframes inspectionPress { from { transform:scale(.84) translateX(-1px) rotate(-.25deg); } to { transform:scale(.76) translateX(1px) rotate(.25deg); } }
+    .timer-impulse { position:fixed; z-index:9999; width:14px; height:14px; left:0; top:0; border-radius:50%; background:#10B981; pointer-events:none; transform:translate(-50%,-50%) scale(0); animation:timerImpulse .5s cubic-bezier(.12,.72,.22,1) forwards; }
+    @keyframes timerImpulse { 0% { transform:translate(-50%,-50%) scale(0); opacity:.92; } 72% { opacity:.68; } 100% { transform:translate(-50%,-50%) scale(145); opacity:0; } }
+    @media (prefers-reduced-motion:reduce) { .timer-display.inspection-hold { animation:none; } .timer-impulse { animation-duration:.01ms; } }
+    .timer-display.ready { color:var(--green); }
+    .timer-hint { color:var(--muted-2); margin-top:25px; font-size:11px; letter-spacing:.14em; text-transform:uppercase; transition:opacity .2s; }
+    .timer-actions { display:flex; gap:8px; min-height:38px; justify-content:center; align-items:center; }
+    .timer-actions .pill { padding:8px 15px; font-size:11px; }
+    .timer-actions .plus-two { color:var(--amber); }
+    .timer-actions .dnf { color:var(--red); }
+    .today-line { text-align:center; color:var(--muted); font-size:11px; margin-top:16px; }
+    .today-line strong { color:#D9D9DE; font-family:var(--mono); font-weight:500; }
+    .timer-bottom { display:flex; align-items:center; justify-content:center; gap:10px; margin-top:10px; color:var(--muted-2); font-size:10px; }
+    .timer-bottom span { display:inline-flex; align-items:center; gap:6px; }
+    .keycap { border:1px solid var(--line-strong); border-bottom-width:2px; border-radius:5px; padding:2px 6px; color:#A5A5AA; font-family:var(--mono); font-size:10px; }
+    .focus .topbar, .focus .focus-hide, .focus .bottom-nav { opacity:0; pointer-events:none; transition:opacity .22s; }
+    .focus .app-shell { padding-top:12px; }
+    .focus .timer-stage { min-height:calc(100dvh - 24px); margin:0; cursor:none; }
+    .focus .timer-hint { opacity:0; }
+    .bottom-nav { position:fixed; z-index:50; left:50%; bottom:max(18px, env(safe-area-inset-bottom)); transform:translateX(-50%); display:flex; align-items:center; gap:4px; padding:6px; border-radius:999px; border:1px solid rgba(255,255,255,.1); background:rgba(24,24,24,.76); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); box-shadow:0 10px 40px rgba(0,0,0,.35); transition:opacity .22s; }
+    .nav-item { min-width:112px; display:flex; align-items:center; justify-content:center; gap:8px; border:0; border-radius:999px; padding:11px 17px; color:var(--muted); background:transparent; font-size:12px; font-weight:600; cursor:pointer; transition:.2s; }
+    .nav-item svg { width:15px; height:15px; }
+    .nav-item.active { background:#303030; color:var(--white); }
+    .nav-item:hover:not(.active) { color:var(--white); }
+    /* Progress */
+    .progress-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+    .stat-card { padding:20px; min-height:133px; display:flex; flex-direction:column; justify-content:space-between; }
+    .stat-label { color:var(--muted); font-size:11px; font-weight:600; }
+    .stat-number { font-size:clamp(25px,3.2vw,35px); letter-spacing:-.07em; margin-top:13px; }
+    .stat-foot { color:var(--muted-2); font-size:10px; margin-top:7px; }
+    .consistency-card { grid-column:span 2; }
+    .consistency-value { display:flex; justify-content:space-between; align-items:baseline; gap:15px; }
+    .progress-track { height:5px; border-radius:99px; background:#2A2A2A; margin-top:17px; overflow:hidden; }
+    .progress-fill { height:100%; width:0; border-radius:99px; background:#D6D6DB; transition:width .4s; }
+    .chart-card { margin-top:12px; padding:22px 22px 16px; }
+    .section-head { display:flex; justify-content:space-between; align-items:center; gap:14px; margin-bottom:17px; }
+    .chart-wrap { width:100%; position:relative; }
+    #progressChart { display:block; width:100%; height:210px; overflow:visible; }
+    .chart-tooltip { position:absolute; display:none; pointer-events:none; padding:7px 9px; border-radius:8px; background:#292929; border:1px solid var(--line-strong); font-family:var(--mono); font-size:11px; color:var(--white); transform:translate(-50%,-115%); white-space:nowrap; z-index:2; }
+    .chart-empty { display:none; height:180px; align-items:center; justify-content:center; color:var(--muted); font-size:12px; }
+    .history-card { margin-top:12px; padding:22px; }
+    .history-list { display:flex; flex-direction:column; }
+    .history-row { display:grid; grid-template-columns:1fr auto auto; align-items:center; gap:20px; padding:13px 0; border-bottom:1px solid rgba(255,255,255,.055); }
+    .history-row:last-child { border-bottom:0; padding-bottom:0; }
+    .history-time { font-size:15px; }
+    .history-date { color:var(--muted-2); font-size:10px; margin-top:4px; }
+    .history-tag { color:var(--muted); font-size:10px; border:1px solid var(--line); border-radius:99px; padding:5px 8px; }
+    .history-tag.penalty { color:var(--amber); border-color:rgba(245,158,11,.2); }
+    .history-tag.dnf { color:var(--red); border-color:rgba(239,68,68,.2); }
+    .empty-state { padding:32px 12px; text-align:center; color:var(--muted); font-size:12px; }
+    /* Algorithms */
+    .algo-toolbar { display:flex; align-items:center; gap:10px; margin-bottom:13px; }
+    .search-box { display:flex; align-items:center; gap:10px; height:46px; flex:1; border:1px solid var(--line); background:var(--card); border-radius:999px; padding:0 14px 0 17px; }
+    .search-box svg { flex:0 0 auto; width:16px; height:16px; color:var(--muted); }
+    .search-box input { min-width:0; width:100%; border:0; outline:0; background:transparent; color:var(--white); font-size:12px; }
+    .search-box input::placeholder { color:var(--muted-2); }
+    .search-clear { display:none; border:0; background:transparent; color:var(--muted); cursor:pointer; padding:4px; font-size:18px; line-height:1; }
+    .filter-row { display:flex; gap:7px; overflow-x:auto; padding:1px 0 12px; scrollbar-width:none; }
+    .filter-row::-webkit-scrollbar { display:none; }
+    .filter-row .pill { padding:7px 13px; font-size:10px; }
+    .algo-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .algo-card { padding:17px; min-width:0; }
+    .algo-card-top { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+    .algo-title { font-size:15px; font-weight:700; letter-spacing:-.04em; }
+    .algo-category { color:var(--muted); text-transform:uppercase; letter-spacing:.12em; font-size:9px; border:1px solid var(--line); border-radius:99px; padding:5px 8px; }
+    .algo-card-main { display:grid; grid-template-columns:120px minmax(0,1fr); gap:15px; align-items:center; margin:14px 0 13px; }
+    .cube-preview { width:120px; height:112px; border:1px solid var(--line); border-radius:13px; background:radial-gradient(circle at 50% 42%,#242424,#101010 72%); overflow:hidden; display:flex; align-items:center; justify-content:center; }
+    twisty-player { width:100%; height:100%; --twisty-player-control-panel-background:transparent; }
+    .cube-preview twisty-player { width:136px; height:120px; transform:scale(.92); }
+    .algorithm-text { font-size:12px; line-height:1.9; color:#E4E4E7; overflow-wrap:anywhere; }
+    .algorithm-index { color:var(--muted-2); font-size:9px; margin-bottom:5px; text-transform:uppercase; letter-spacing:.12em; }
+    .mnemonic { color:var(--muted); font-size:10px; line-height:1.6; padding:9px 10px; border-radius:9px; background:rgba(255,255,255,.025); border:1px solid rgba(255,255,255,.04); }
+    .mnemonic.hit { color:#F4D8A0; background:rgba(245,158,11,.07); border-color:rgba(245,158,11,.15); }
+    .algo-card-footer { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:14px; }
+    .algo-tags { display:flex; gap:5px; flex-wrap:wrap; }
+    .tag { color:var(--muted-2); font-size:9px; border:1px solid var(--line); padding:4px 7px; border-radius:99px; }
+    .card-actions { display:flex; align-items:center; gap:6px; }
+    .text-action { border:0; padding:7px 9px; border-radius:99px; color:var(--muted); background:transparent; cursor:pointer; font-size:10px; transition:.18s; }
+    .text-action:hover { color:var(--white); background:rgba(255,255,255,.06); }
+    .play-action { color:var(--green); }
+    .highlighted-match { color:#F7D79D; }
+    .algo-empty { grid-column:1/-1; padding:54px 15px; text-align:center; color:var(--muted); font-size:12px; border:1px dashed var(--line); border-radius:17px; }
+    /* Editor modal */
+    .modal-backdrop { position:fixed; z-index:100; inset:0; padding:24px; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.72); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
+    .modal-backdrop.open { display:flex; animation:fadeIn .2s ease; }
+    @keyframes fadeIn { from{opacity:0}to{opacity:1} }
+    .settings-modal { width:min(100%,430px); max-height:min(90dvh,600px); overflow:auto; background:#111; border:1px solid var(--line-strong); border-radius:22px; box-shadow:0 24px 100px rgba(0,0,0,.65); padding:22px; }
+    .settings-row { display:flex; align-items:center; justify-content:space-between; gap:18px; padding:16px 0; border-top:1px solid var(--line); }
+    .settings-row:first-of-type { border-top:0; }
+    .settings-description { color:var(--muted); font-size:11px; line-height:1.5; margin-top:5px; }
+    .settings-select { border:1px solid var(--line); border-radius:10px; background:#191919; color:var(--white); padding:10px 12px; font-size:12px; }
+    .switch { position:relative; display:inline-flex; width:46px; height:27px; flex:0 0 auto; }
+    .switch input { position:absolute; opacity:0; width:1px; height:1px; }
+    .switch-track { width:46px; height:27px; border-radius:99px; background:#393939; transition:.2s; cursor:pointer; }
+    .switch-track:after { content:""; display:block; width:21px; height:21px; margin:3px; border-radius:50%; background:#fff; transition:.2s; }
+    .switch input:checked + .switch-track { background:var(--green); }
+    .switch input:checked + .switch-track:after { transform:translateX(19px); }
+    .switch input:focus-visible + .switch-track { outline:2px solid var(--amber); outline-offset:3px; }
+    .editor-modal { width:min(100%,760px); max-height:min(92dvh,900px); overflow:auto; background:#111; border:1px solid var(--line-strong); border-radius:22px; box-shadow:0 24px 100px rgba(0,0,0,.65); padding:22px; scrollbar-width:thin; }
+    .modal-header { display:flex; align-items:center; justify-content:space-between; gap:15px; margin-bottom:18px; }
+    .modal-header h2 { font-size:20px; }
+    .editor-top { display:grid; grid-template-columns:200px 1fr; gap:16px; margin-bottom:18px; }
+    .editor-cube { height:180px; border:1px solid var(--line); border-radius:15px; overflow:hidden; background:radial-gradient(circle at 50% 40%,#252525,#111 72%); }
+    .editor-cube twisty-player { width:100%; height:100%; }
+    .editor-side { display:flex; flex-direction:column; gap:10px; min-width:0; }
+    .field { display:flex; flex-direction:column; gap:7px; min-width:0; }
+    .field label { color:var(--muted); font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; }
+    .field input, .field textarea, .field select { width:100%; border:1px solid var(--line); border-radius:10px; background:#191919; color:var(--white); padding:11px 12px; outline:0; font-size:12px; min-width:0; }
+    .field textarea { min-height:67px; resize:vertical; line-height:1.5; }
+    .field input::placeholder, .field textarea::placeholder { color:#626269; }
+    .field select { appearance:none; }
+    .editor-fields { display:grid; grid-template-columns:1fr 155px; gap:12px; margin-bottom:12px; }
+    .editor-fields .wide { grid-column:1/-1; }
+    .alg-input-wrap { display:flex; gap:8px; align-items:center; }
+    .alg-input-wrap input { font-family:var(--mono); font-size:12px; }
+    .autocomplete { position:relative; }
+    .suggestions { display:none; position:absolute; z-index:5; top:calc(100% + 5px); left:0; right:0; background:#222; border:1px solid var(--line-strong); border-radius:10px; padding:5px; box-shadow:0 12px 30px rgba(0,0,0,.4); }
+    .suggestions.show { display:block; }
+    .suggestion { display:flex; justify-content:space-between; width:100%; border:0; background:transparent; padding:9px 10px; border-radius:7px; color:#ddd; font-size:11px; cursor:pointer; text-align:left; }
+    .suggestion:hover { background:#303030; }
+    .suggestion small { color:var(--muted); }
+    .pad-section { border-top:1px solid var(--line); padding-top:16px; margin-top:16px; }
+    .pad-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+    .pad-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:7px; }
+    .pad { min-height:49px; border:1px solid var(--line); background:#1B1B1B; border-radius:12px; color:var(--white); font-family:var(--mono); font-size:15px; cursor:pointer; transition:.15s; }
+    .pad:hover { background:#292929; border-color:var(--line-strong); }
+    .pad:active { transform:scale(.96); }
+    .pad.mod { color:var(--amber); font-size:13px; }
+    .pad.utility { font-family:var(--sans); font-size:10px; color:var(--muted); }
+    .pad.utility.red { color:var(--red); }
+    .paint-area { display:none; margin-top:12px; padding:12px; border:1px solid var(--line); border-radius:13px; background:#151515; }
+    .paint-area.show { display:block; }
+    .paint-layout { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+    .sticker-grid { display:grid; grid-template-columns:repeat(3,27px); gap:3px; }
+    .sticker { width:27px; height:27px; border:1px solid rgba(255,255,255,.18); border-radius:5px; cursor:pointer; }
+    .paint-colors { display:flex; gap:6px; flex-wrap:wrap; max-width:200px; }
+    .color-dot { width:24px; height:24px; border-radius:50%; border:2px solid rgba(255,255,255,.15); cursor:pointer; }
+    .color-dot.selected { outline:2px solid var(--white); outline-offset:2px; }
+    .editor-footer { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:18px; }
+    .editor-footer .right { display:flex; gap:8px; }
+    .primary-btn { border:0; background:var(--white); color:#111; border-radius:999px; padding:11px 18px; font-size:11px; font-weight:800; cursor:pointer; transition:.18s; }
+    .primary-btn:hover { background:#DADAE0; transform:translateY(-1px); }
+    .ghost-btn { border:1px solid var(--line); background:transparent; color:var(--muted); border-radius:999px; padding:10px 15px; font-size:11px; cursor:pointer; }
+    .toast { position:fixed; left:50%; bottom:105px; z-index:200; transform:translate(-50%,15px); opacity:0; pointer-events:none; border:1px solid var(--line-strong); background:#232323; color:var(--white); padding:10px 15px; border-radius:999px; font-size:11px; box-shadow:0 8px 30px rgba(0,0,0,.4); transition:.22s; white-space:nowrap; }
+    .toast.show { opacity:1; transform:translate(-50%,0); }
+    @media (max-width:760px) {
+      .app-shell { width:min(100% - 28px,620px); padding-top:23px; }
+      .topbar { margin-bottom:29px; }
+      .top-meta { font-size:9px; }
+      .timer-stage { min-height:clamp(390px,55vh,560px); margin:0 auto; }
+      .timer-display { font-size:clamp(68px,17vw,112px); }
+      .progress-grid { grid-template-columns:repeat(2,1fr); }
+      .consistency-card { grid-column:span 2; }
+      .algo-grid { grid-template-columns:1fr; }
+      .algo-card-main { grid-template-columns:112px minmax(0,1fr); }
+      .cube-preview { width:112px; }
+      .nav-item { min-width:0; padding:11px 16px; }
+      .nav-item span { display:none; }
+      .nav-item svg { width:18px; height:18px; }
+      .bottom-nav { gap:2px; }
+      .editor-modal { padding:17px; }
+    }
+    @media (max-width:480px) {
+      .app-shell { width:calc(100% - 24px); }
+      .scramble-wrap { grid-template-columns:minmax(0,1fr) 142px; gap:10px; padding:13px 11px; }
+      .scramble { font-size:clamp(13px,3.4vw,16px); line-height:1.8; text-align:center; }
+      .scramble-net { height:118px; }
+      .scramble-cube { padding-left:8px; }
+      .timer-stage { min-height:clamp(360px,52vh,500px); }
+      .timer-hint { margin-top:18px; }
+      .session-select { min-width:148px; padding:9px 34px 9px 12px; font-size:11px; }
+      .header-session { margin-right:8px; }
+      .topbar .top-meta { display:none; }
+      .topbar-actions { gap:9px; }
+      .header-inspection { gap:5px; font-size:9px; }
+      .header-inspection .switch { transform:scale(.76); margin:0 -3px; }
+      .settings-trigger { width:36px; height:36px; }
+      .scramble-wrap { margin-top:12px; grid-template-columns:minmax(0,1fr) 118px; }
+      .stat-card { min-height:119px; padding:16px; }
+      .chart-card,.history-card { padding:17px; }
+      #progressChart { height:175px; }
+      .history-row { gap:10px; }
+      .editor-top { grid-template-columns:1fr; }
+      .editor-cube { height:185px; }
+      .editor-side { display:grid; grid-template-columns:1fr 1fr; }
+      .editor-side .field:first-child { grid-column:1/-1; }
+      .editor-fields { grid-template-columns:1fr 115px; }
+      .pad-grid { grid-template-columns:repeat(4,1fr); }
+      .pad { min-height:47px; }
+      .editor-footer { align-items:stretch; flex-direction:column; }
+      .editor-footer .right { justify-content:flex-end; }
+      .timer-bottom { gap:7px; }
+    }
+    @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; transition-duration:.01ms!important; } }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>cubed</div>
+      <div class="header-session"><select class="session-select" id="sessionSelect" aria-label="Modo de sesión"><option value="normal">3×3 Normal</option><option value="onehand">Una Mano</option><option value="practice">Práctica</option></select></div>
+      <div class="topbar-actions"><div class="top-meta">3×3 · train with intention</div><label class="header-inspection" for="inspectionToggle">Inspección <span class="switch"><input type="checkbox" id="inspectionToggle" checked><span class="switch-track"></span></span></label><button class="icon-btn settings-trigger" id="openSettings" aria-label="Abrir configuración" title="Configuración" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div>
+    </header>
+
+    <main>
+      <!-- TIMER -->
+      <section class="view active" id="timerView" aria-label="Cronómetro">
+        <div class="focus-hide">
+          <div class="scramble-wrap">
+            <div class="scramble-copy">
+              <div class="scramble-heading">Scramble <button class="icon-btn scramble-refresh" id="newScramble" title="Nuevo scramble" aria-label="Generar otro scramble">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"/></svg>
+              </button></div>
+              <button class="scramble" id="scrambleText" type="button" aria-haspopup="dialog" aria-label="Ver estado del cubo después del scramble">R U' F2 L D' B2 R' U2 F L2 D B' R2 F' U L' B2 D2 R F2</button>
+            </div>
+          </div>
+        </div>
+        <div class="timer-stage" id="timerStage" tabindex="0" role="button" aria-label="Mantén presionado para preparar. Suelta para iniciar el cronómetro.">
+          <div class="timer-display" id="timerDisplay">0.00</div>
+          <div class="timer-hint" id="timerHint">Mantén para preparar · suelta para iniciar</div>
+        </div>
+        <div class="focus-hide">
+          <div class="timer-actions" id="timerActions" aria-live="polite"></div>
+          <div class="today-line" id="todayAverage">Promedio de hoy <strong>—</strong></div>
+          <div class="timer-bottom"><span><kbd class="keycap">SPACE</kbd> mantener y soltar</span><span>·</span><span>táctil en pantalla</span></div>
+        </div>
+      </section>
+
+      <!-- PROGRESS -->
+      <section class="view" id="progressView" aria-label="Progreso">
+        <div class="page-heading">
+          <div><div class="eyebrow">Tu evolución</div><h1>Progreso<span style="color:var(--muted-2)">.</span></h1></div>
+          <div class="top-meta" id="progressSessionLabel">3×3 NORMAL</div>
+        </div>
+        <div class="progress-grid" id="statsGrid">
+          <article class="card stat-card"><div class="stat-label">Mejor tiempo</div><div class="stat-number" id="pbValue">—</div><div class="stat-foot">récord personal</div></article>
+          <article class="card stat-card"><div class="stat-label">Promedio de hoy</div><div class="stat-number" id="avgValue">—</div><div class="stat-foot">resoluciones válidas</div></article>
+          <article class="card stat-card"><div class="stat-label">Resoluciones totales</div><div class="stat-number" id="totalValue">0</div><div class="stat-foot" id="totalFoot">en esta sesión</div></article>
+          <article class="card stat-card consistency-card"><div class="consistency-value"><div><div class="stat-label">Consistencia</div><div class="stat-number" id="consistencyValue">—</div></div><div class="stat-foot" id="consistencyCaption">regularidad de tus tiempos</div></div><div class="progress-track"><div class="progress-fill" id="consistencyBar"></div></div></article>
+        </div>
+        <article class="card chart-card">
+          <div class="section-head"><div><div class="eyebrow">Últimas resoluciones</div><h2 style="margin-top:5px">Ritmo en el tiempo</h2></div><span class="tiny subtle" id="chartCount">—</span></div>
+          <div class="chart-wrap" id="chartWrap"><svg id="progressChart" viewBox="0 0 700 210" preserveAspectRatio="none" role="img" aria-label="Gráfico de evolución de tiempos"></svg><div class="chart-tooltip" id="chartTooltip"></div><div class="chart-empty" id="chartEmpty">Aún no hay suficientes datos para mostrar la evolución.</div></div>
+        </article>
+        <article class="card history-card">
+          <div class="section-head"><div><div class="eyebrow">Actividad reciente</div><h2 style="margin-top:5px">Historial</h2></div><span class="tiny subtle">sesión activa</span></div>
+          <div class="history-list" id="historyList"></div>
+        </article>
+      </section>
+
+      <!-- ALGORITHMS -->
+      <section class="view" id="algorithmsView" aria-label="Biblioteca de algoritmos">
+        <div class="page-heading">
+          <div><div class="eyebrow">Biblioteca personal</div><h1>Algoritmos<span style="color:var(--muted-2)">.</span></h1></div>
+          <button class="primary-btn" id="openEditor">＋ Crear caso</button>
+        </div>
+        <div class="algo-toolbar">
+          <label class="search-box" for="algoSearch">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.2 4.2"/></svg>
+            <input type="search" id="algoSearch" placeholder="Buscar caso, algoritmo o mnemotecnia…" autocomplete="off" />
+            <button class="search-clear" id="clearSearch" aria-label="Limpiar búsqueda">×</button>
+          </label>
+        </div>
+        <div class="filter-row" id="algoFilters" role="group" aria-label="Filtrar biblioteca">
+          <button class="pill active" data-filter="all">Todos</button>
+          <button class="pill" data-filter="PLL">PLL</button>
+          <button class="pill" data-filter="OLL">OLL</button>
+          <button class="pill" data-filter="mine">Mis casos</button>
+        </div>
+        <div class="algo-grid" id="algoGrid"></div>
+      </section>
+    </main>
+  </div>
+
+  <nav class="bottom-nav" id="bottomNav" aria-label="Navegación principal">
+    <button class="nav-item active" data-view="timerView" aria-label="Timer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6M12 2v3"/></svg><span>Timer</span></button>
+    <button class="nav-item" data-view="progressView" aria-label="Progreso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M7 14l4-4 3 3 6-7"/></svg><span>Progreso</span></button>
+    <button class="nav-item" data-view="algorithmsView" aria-label="Algoritmos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg><span>Algoritmos</span></button>
+  </nav>
+
+  <!-- Estado del cubo tras el scramble -->
+  <div class="modal-backdrop" id="scrambleBackdrop" role="dialog" aria-modal="true" aria-labelledby="scrambleModalTitle">
+    <div class="scramble-modal">
+      <div class="modal-header"><div><div class="eyebrow">Vista del cubo</div><h2 id="scrambleModalTitle">Estado tras scramble</h2></div><button class="icon-btn" id="closeScramble" aria-label="Cerrar estado del cubo">✕</button></div>
+      <twisty-player id="scrambleModalNet" class="scramble-modal-player" puzzle="3x3x3" alg="" experimental-setup-anchor="start" background="none" control-panel="none" hint-facelets="none" visualization="2D"></twisty-player>
+      <p class="scramble-modal-alg" id="scrambleModalAlg"></p>
+      <p class="scramble-cube-note" style="text-align:center;margin-top:8px">Vista extendida · amarillo arriba</p>
+    </div>
+  </div>
+
+  <!-- App settings -->
+  <div class="modal-backdrop" id="settingsBackdrop" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="settings-modal">
+      <div class="modal-header"><div><div class="brand settings-brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>cubed</div><div class="eyebrow">Preferencias</div><h2 id="settingsTitle">Configuración</h2></div><button class="icon-btn" id="closeSettings" aria-label="Cerrar configuración">✕</button></div>
+      <div class="settings-row" id="inspectionDurationRow">
+        <div><strong style="font-size:13px">Duración de inspección</strong><p class="settings-description">Tiempo disponible antes de iniciar cada solve. Por defecto, 15 segundos.</p></div>
+        <select class="settings-select" id="inspectionDuration"><option value="8">8 segundos</option><option value="12">12 segundos</option><option value="15" selected>15 segundos</option></select>
+      </div>
+      <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="pill active" id="doneSettings">Listo</button></div>
+    </div>
+  </div>
+
+  <!-- Algorithm editor -->
+  <div class="modal-backdrop" id="editorBackdrop" role="dialog" aria-modal="true" aria-labelledby="editorTitle">
+    <div class="editor-modal">
+      <div class="modal-header"><div><div class="eyebrow">Tu biblioteca</div><h2 id="editorTitle">Crear un caso</h2></div><button class="icon-btn" id="closeEditor" aria-label="Cerrar editor">✕</button></div>
+      <div class="editor-top">
+        <div class="editor-cube"><twisty-player id="editorCube" puzzle="3x3x3" alg="" experimental-setup-alg="" background="none" control-panel="none" hint-facelets="none" visualization="3D"></twisty-player></div>
+        <div class="editor-side">
+          <div class="field autocomplete"><label for="caseAutocomplete">Conocido por nombre</label><input type="text" id="caseAutocomplete" placeholder="Ej. T-Perm" autocomplete="off" /><div class="suggestions" id="caseSuggestions"></div></div>
+          <div class="field"><label>Vista de stickers</label><button class="pill" id="togglePaint" type="button" style="justify-content:space-between">Pintar capa superior <span>＋</span></button></div>
+          <div class="field"><label>Vista previa</label><div class="subtle tiny" id="editorPreviewStatus">El cubo se actualiza con cada movimiento.</div></div>
+        </div>
+      </div>
+      <div class="paint-area" id="paintArea">
+        <div class="paint-layout"><div class="sticker-grid" id="stickerGrid" aria-label="Stickers de la cara superior"></div><div><div class="tiny subtle" style="margin-bottom:9px">Color del sticker seleccionado</div><div class="paint-colors" id="paintColors"></div><div class="tiny subtle" style="margin-top:10px">La paleta sirve como referencia visual del caso.</div></div></div>
+      </div>
+      <div class="editor-fields" style="margin-top:15px">
+        <div class="field"><label for="caseName">Nombre del caso</label><input id="caseName" type="text" placeholder="Ej. Mi PLL" maxlength="45" /></div>
+        <div class="field"><label for="caseCategory">Categoría</label><select id="caseCategory"><option value="OLL">OLL</option><option value="PLL">PLL</option><option value="Otro">Otro</option></select></div>
+        <div class="field wide"><label for="editorAlgInput">Algoritmo</label><div class="alg-input-wrap"><input id="editorAlgInput" type="text" placeholder="R U R' U' …" spellcheck="false" /><button class="icon-btn" id="copyAlg" title="Copiar algoritmo" aria-label="Copiar algoritmo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div></div>
+        <div class="field"><label for="caseTags">Etiquetas</label><input id="caseTags" type="text" placeholder="rápido, fingertrick" /></div>
+        <div class="field"><label for="caseNote">Nota / mnemotecnia</label><textarea id="caseNote" placeholder="Una frase que te ayude a recordar…"></textarea></div>
+      </div>
+      <div class="pad-section">
+        <div class="pad-head"><div class="eyebrow">Teclado de movimientos</div><span class="tiny subtle">Toca para construir el algoritmo</span></div>
+        <div class="pad-grid" id="padGrid">
+          <button class="pad" data-move="R">R</button><button class="pad" data-move="L">L</button><button class="pad" data-move="U">U</button><button class="pad" data-move="D">D</button><button class="pad" data-move="F">F</button><button class="pad" data-move="B">B</button><button class="pad" data-move="M">M</button>
+          <button class="pad mod" data-mod="prime">′ prima</button><button class="pad mod" data-mod="double">2 doble</button><button class="pad utility" data-action="undo">↶ Undo</button><button class="pad utility red" data-action="clear">Limpiar</button><button class="pad utility" data-action="invert">Invertir</button>
+        </div>
+      </div>
+      <div class="editor-footer"><span class="tiny subtle">Se guarda en la memoria de esta página.</span><div class="right"><button class="ghost-btn" id="cancelEditor">Cancelar</button><button class="primary-btn" id="saveCase">Guardar caso</button></div></div>
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      'use strict';
+      const $ = (selector, root = document) => root.querySelector(selector);
+      const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+      const esc = (value = '') => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+      const now = () => performance.now();
+      const sessionNames = { normal:'3×3 Normal', onehand:'Una Mano', practice:'Práctica' };
+      let activeSession = 'normal';
+      let activeView = 'timerView';
+      let scramble = '';
+      let solveStartedAt = 0;
+      let elapsed = 0;
+      let rafId = 0;
+      let timerState = 'idle'; // idle, holding, ready, inspecting, running, stopped
+      let inspectionEnabled = true;
+      let inspectionSeconds = 15;
+      let inspectionStartedAt = 0;
+      let inspectionRafId = 0;
+      let inspectionElapsed = 0;
+      let holdTimer = 0;
+      let holdPointer = null;
+      let lastSolveId = null;
+      let selectedFilter = 'all';
+      let currentQuery = '';
+      let editing = false;
+      let editorMoves = [];
+      let stickerSelection = 0;
+      let selectedPaintColor = '#FACC15';
+      let stickers = Array(9).fill('#FACC15');
+
+      const baseCases = [
+        {id:'t-perm',name:'T-Perm',category:'PLL',note:'Dos bloques se cruzan en la parte superior; piensa en el intercambio de esquinas y aristas.',tags:['PLL','intercambio'],algorithms:["R U R' U' R' F R2 U' R' U' R U R' F'","U R U R' U' R' F R2 U' R' U' R U R' F' U'","U' R U R' U' R' F R2 U' R' U' R U R' F' U"]},
+        {id:'y-perm',name:'Y-Perm',category:'PLL',note:'La diagonal forma una Y; separa el intercambio de esquinas del de aristas.',tags:['PLL','diagonal'],algorithms:["F R U' R' U' R U R' F' R U R' U' R' F R F'","U F R U' R' U' R U R' F' R U R' U' R' F R F' U'","U' F R U' R' U' R U R' F' R U R' U' R' F R F' U"]},
+        {id:'j-perm',name:'J-Perm',category:'PLL',note:'Imagina una J que recorre el borde; mantén la mirada en las dos esquinas frontales.',tags:['PLL','adyacente'],algorithms:["R U R' F' R U R' U' R' F R2 U' R' U'","U R U R' F' R U R' U' R' F R2 U' R' U' U'","U' R U R' F' R U R' U' R' F R2 U' R' U' U"]},
+        {id:'h-perm',name:'H-Perm',category:'PLL',note:'Las aristas se intercambian en dos líneas paralelas: piensa en una H.',tags:['PLL','aristas'],algorithms:["M2 U M2 U2 M2 U M2","U M2 U M2 U2 M2 U M2 U'","U' M2 U M2 U2 M2 U M2 U"]},
+        {id:'sune',name:'Sune',category:'OLL',note:'La cabeza del pez mira hacia la esquina; sigue el giro en sentido horario.',tags:['OLL','pez'],algorithms:["R U R' U R U2 R'","U R U R' U R U2 R' U'","U' R U R' U R U2 R' U"]},
+        {id:'antisune',name:'Antisune',category:'OLL',note:'El pez mira en sentido contrario: repite el recorrido de Sune al revés.',tags:['OLL','pez'],algorithms:["R U2 R' U' R U' R'","U R U2 R' U' R U' R' U'","U' R U2 R' U' R U' R' U"]}
+      ];
+      let algorithms = baseCases.map(item => ({...item, algorithms:[...item.algorithms], variant:0, mine:false}));
+
+      const sampleTimes = [13.42, 12.86, 14.08, 11.97, 12.35, 13.11, 11.62, 12.04, 10.98, 12.21, 11.48, 10.74];
+      const solves = { normal: sampleTimes.map((seconds, index) => ({
+        id:`sample-${index}`, time:Math.round(seconds*100), penalty:0, dnf:false,
+        date:new Date(Date.now() - (sampleTimes.length-index-1)*7*60*1000), session:'normal', sample:true
+      })), onehand:[], practice:[] };
+
+      function randomScramble(length = 20) {
+        const axes = [['U','D'],['R','L'],['F','B']];
+        const suffixes = ['', "'", '2'];
+        const moves = [];
+        let previousAxis = -1;
+        for (let i=0; i<length; i++) {
+          let axis;
+          do { axis = Math.floor(Math.random()*3); } while (axis === previousAxis);
+          const face = axes[axis][Math.floor(Math.random()*2)];
+          moves.push(face + suffixes[Math.floor(Math.random()*3)]);
+          previousAxis = axis;
+        }
+        return moves.join(' ');
+      }
+      function applyScrambleToNet() {
+        if (!scramble) return;
+        // Keep the modal preview synchronized with the current scramble.
+        const nets = [$('#scrambleModalNet')].filter(Boolean);
+        for (const net of nets) {
+          net.setAttribute('experimental-setup-anchor', 'start');
+          net.setAttribute('visualization', '2D');
+          if (customElements.get('twisty-player')) {
+            net.experimentalSetupAnchor = 'start';
+            net.experimentalSetupAlg = scramble;
+            net.alg = '';
+            net.visualization = '2D';
+          } else { net.setAttribute('experimental-setup-alg', scramble); }
+        }
+        const modalAlg = $('#scrambleModalAlg');
+        if (modalAlg) modalAlg.textContent = scramble;
+      }
+      function refreshScramble() {
+        scramble = randomScramble();
+        $('#scrambleText').textContent = scramble;
+        applyScrambleToNet();
+      }
+      // Keep the 2D unfolded cube preview synchronized with the current scramble.
+      function syncScrambleNet() { applyScrambleToNet(); }
+            function formatTime(centiseconds, includeSign = false) {
+        if (centiseconds == null || !Number.isFinite(centiseconds)) return '—';
+        const sign = includeSign && centiseconds < 0 ? '-' : '';
+        const n = Math.abs(Math.round(centiseconds));
+        const cs = n % 100;
+        const totalSeconds = Math.floor(n/100);
+        const sec = totalSeconds % 60;
+        const min = Math.floor(totalSeconds/60);
+        return min > 0 ? `${sign}${min}:${String(sec).padStart(2,'0')}.${String(cs).padStart(2,'0')}` : `${sign}${sec}.${String(cs).padStart(2,'0')}`;
+      }
+      function formatSolve(solve, includePenalty = true) {
+        if (solve.dnf) return 'DNF';
+        return formatTime(solve.time + (includePenalty ? solve.penalty : 0));
+      }
+      function validSolves(session = activeSession, todayOnly = false) {
+        const all = solves[session] || [];
+        return all.filter(s => !s.dnf && (!todayOnly || new Date(s.date).toDateString() === new Date().toDateString()));
+      }
+      function average(list) {
+        return list.length ? Math.round(list.reduce((sum,s)=>sum+s.time+s.penalty,0)/list.length) : null;
+      }
+      function updateTodayLine() {
+        const value = average(validSolves(activeSession, true));
+        $('#todayAverage').innerHTML = `Promedio de hoy <strong>${value == null ? '—' : formatTime(value)}</strong>`;
+      }
+      function updateTimerDisplay(value) { $('#timerDisplay').textContent = formatTime(value); }
+      function setTimerState(state) {
+        timerState = state;
+        const display = $('#timerDisplay');
+        display.classList.toggle('holding', state === 'holding');
+        display.classList.toggle('ready', state === 'ready');
+        document.body.classList.toggle('focus', state === 'running');
+        const hint = $('#timerHint');
+        if (state === 'holding') hint.textContent = 'Sigue presionando…';
+        else if (state === 'ready') hint.textContent = 'Listo · suelta para iniciar';
+        else if (state === 'inspecting') hint.textContent = 'Inspección · pulsa y suelta para empezar';
+        else if (state === 'running') hint.textContent = 'Resolviendo';
+        else if (state === 'stopped') hint.textContent = 'Mantén para preparar · suelta para iniciar';
+        else hint.textContent = 'Mantén para preparar · suelta para iniciar';
+        if (state === 'stopped') renderTimerActions();
+        else if (state !== 'running') $('#timerActions').innerHTML = '';
+      }
+      function startHold(pointerId = null) {
+        if (timerState === 'running') {
+          holdPointer = pointerId;
+          return;
+        }
+        if (timerState === 'holding' || timerState === 'ready') return;
+        holdPointer = pointerId;
+        $('#timerDisplay').classList.toggle('inspection-hold', inspectionStartedAt > 0);
+        setTimerState('holding');
+        clearTimeout(holdTimer);
+        holdTimer = setTimeout(() => { if (timerState === 'holding') setTimerState('ready'); }, 320);
+      }
+      function releaseHold(pointerId = null) {
+        if (holdPointer !== null && pointerId !== null && holdPointer !== pointerId) return;
+        holdPointer = null;
+        $('#timerDisplay').classList.remove('inspection-hold');
+        if (timerState === 'running') { stopTimer(); return; }
+        if (timerState === 'ready') {
+          if (inspectionSeconds > 0 && inspectionStartedAt === 0) startInspection();
+          else startTimer();
+          return;
+        }
+        if (timerState === 'holding') { clearTimeout(holdTimer); setTimerState(inspectionStartedAt ? 'inspecting' : 'idle'); }
+      }
+      function startInspection() {
+        inspectionStartedAt = now();
+        inspectionElapsed = 0;
+        setTimerState('inspecting');
+        const tickInspection = () => {
+          if (timerState !== 'inspecting' && timerState !== 'holding' && timerState !== 'ready') return;
+          inspectionElapsed = (now() - inspectionStartedAt) / 1000;
+          const remaining = Math.max(0, inspectionSeconds - inspectionElapsed);
+          $('#timerDisplay').textContent = remaining.toFixed(2);
+          $('#timerDisplay').classList.toggle('inspection-count', remaining <= 3);
+          if (inspectionStartedAt && timerState !== 'running') inspectionRafId = requestAnimationFrame(tickInspection);
+        };
+        inspectionRafId = requestAnimationFrame(tickInspection);
+      }
+      function launchTimerImpulse() {
+        const display = $('#timerDisplay');
+        const rect = display.getBoundingClientRect();
+        const pulse = document.createElement('div');
+        pulse.className = 'timer-impulse';
+        pulse.style.left = `${rect.left + rect.width / 2}px`;
+        pulse.style.top = `${rect.top + rect.height / 2}px`;
+        document.body.appendChild(pulse);
+        pulse.addEventListener('animationend', () => pulse.remove(), {once:true});
+      }
+      function startTimer() {
+        const launchingFromInspection = inspectionStartedAt > 0;
+        clearTimeout(holdTimer);
+        cancelAnimationFrame(inspectionRafId);
+        inspectionElapsed = inspectionStartedAt ? (now() - inspectionStartedAt) / 1000 : 0;
+        $('#timerDisplay').classList.remove('inspection-count','inspection-hold','holding','ready');
+        if (launchingFromInspection) launchTimerImpulse();
+        solveStartedAt = now();
+        elapsed = 0;
+        setTimerState('running');
+        $('#timerActions').innerHTML = '';
+        const tick = () => {
+          if (timerState !== 'running') return;
+          elapsed = now() - solveStartedAt;
+          updateTimerDisplay(Math.floor(elapsed/10));
+          rafId = requestAnimationFrame(tick);
+        };
+        rafId = requestAnimationFrame(tick);
+      }
+      function stopTimer() {
+        if (timerState !== 'running') return;
+        cancelAnimationFrame(rafId);
+        elapsed = now() - solveStartedAt;
+        const centiseconds = Math.max(0, Math.round(elapsed/10));
+        const inspectionPenalty = inspectionSeconds > 0 && inspectionElapsed > inspectionSeconds + 2 ? 'dnf' : (inspectionSeconds > 0 && inspectionElapsed > inspectionSeconds ? 200 : 0);
+        const record = {id:`solve-${Date.now()}-${Math.random().toString(16).slice(2)}`, time:centiseconds, penalty:inspectionPenalty === 'dnf' ? 0 : inspectionPenalty, dnf:inspectionPenalty === 'dnf', date:new Date(), session:activeSession};
+        solves[activeSession].unshift(record);
+        lastSolveId = record.id;
+        updateTimerDisplay(centiseconds);
+        inspectionStartedAt = 0; inspectionElapsed = 0;
+        setTimerState('stopped');
+        updateTodayLine();
+        if (activeView === 'progressView') renderProgress();
+      }
+      function renderTimerActions() {
+        const solve = (solves[activeSession] || []).find(s => s.id === lastSolveId);
+        if (!solve) { $('#timerActions').innerHTML = ''; return; }
+        $('#timerActions').innerHTML = `<button class="pill plus-two" data-penalty="2">+2</button><button class="pill dnf" data-penalty="dnf">DNF</button><button class="pill danger" data-penalty="delete">Borrar</button>`;
+      }
+      function applyPenalty(action) {
+        const list = solves[activeSession] || [];
+        const solve = list.find(s => s.id === lastSolveId);
+        if (!solve) return;
+        if (action === '2') { solve.penalty = solve.penalty === 200 ? 0 : 200; showToast(solve.penalty ? 'Penalización +2 aplicada' : 'Penalización +2 retirada'); }
+        if (action === 'dnf') { solve.dnf = !solve.dnf; showToast(solve.dnf ? 'Resolución marcada como DNF' : 'DNF retirado'); }
+        if (action === 'delete') {
+          const index = list.findIndex(s => s.id === lastSolveId);
+          if (index >= 0) list.splice(index,1);
+          lastSolveId = null; setTimerState('idle'); updateTimerDisplay(0); showToast('Resolución eliminada');
+        }
+        if (solve && action !== 'delete') updateTimerDisplay(solve.dnf ? 0 : solve.time + solve.penalty);
+        renderTimerActions(); updateTodayLine();
+        if (activeView === 'progressView') renderProgress();
+      }
+
+      // Timer input: keyboard and touch/pointer.
+      const timerStage = $('#timerStage');
+      timerStage.addEventListener('pointerdown', event => {
+        if (event.button !== undefined && event.button !== 0) return;
+        event.preventDefault();
+        timerStage.setPointerCapture?.(event.pointerId);
+        startHold(event.pointerId);
+      });
+      timerStage.addEventListener('pointerup', event => { event.preventDefault(); releaseHold(event.pointerId); });
+      timerStage.addEventListener('pointercancel', event => releaseHold(event.pointerId));
+      timerStage.addEventListener('lostpointercapture', event => { if (timerState === 'holding' || timerState === 'ready') releaseHold(event.pointerId); });
+      let spaceDown = false;
+      document.addEventListener('keydown', event => {
+        if (event.code !== 'Space' || event.repeat || isTypingTarget(event.target) || activeView !== 'timerView') return;
+        event.preventDefault(); spaceDown = true; startHold('keyboard');
+      });
+      document.addEventListener('keyup', event => {
+        if (event.code !== 'Space' || !spaceDown) return;
+        event.preventDefault(); spaceDown = false; releaseHold('keyboard');
+      });
+      window.addEventListener('blur', () => { if (spaceDown) { spaceDown=false; releaseHold('keyboard'); } });
+      function isTypingTarget(target) { return target && (['INPUT','TEXTAREA','SELECT'].includes(target.tagName) || target.isContentEditable); }
+      $('#timerActions').addEventListener('click', event => { const button = event.target.closest('[data-penalty]'); if (button) applyPenalty(button.dataset.penalty); });
+      $('#newScramble').addEventListener('click', refreshScramble);
+      const scrambleBackdrop = $('#scrambleBackdrop');
+      function closeScramble(){ scrambleBackdrop.classList.remove('open'); }
+      $('#scrambleText').addEventListener('click', () => { applyScrambleToNet(); scrambleBackdrop.classList.add('open'); });
+      $('#closeScramble').addEventListener('click', closeScramble);
+      scrambleBackdrop.addEventListener('click', event => { if(event.target === scrambleBackdrop) closeScramble(); });
+      syncScrambleNet();
+      const settingsBackdrop = $('#settingsBackdrop');
+      const inspectionToggle = $('#inspectionToggle');
+      const inspectionDuration = $('#inspectionDuration');
+      const inspectionDurationRow = $('#inspectionDurationRow');
+      try {
+        const savedInspection = JSON.parse(localStorage.getItem('cubed-inspection-settings') || 'null');
+        if (savedInspection && typeof savedInspection.enabled === 'boolean') inspectionToggle.checked = savedInspection.enabled;
+        if (savedInspection && [8,12,15].includes(Number(savedInspection.seconds))) inspectionDuration.value = String(savedInspection.seconds);
+      } catch (_) {}
+      function applyInspectionSettings() {
+        inspectionEnabled = inspectionToggle.checked;
+        inspectionSeconds = inspectionEnabled ? Number(inspectionDuration.value) : 0;
+        try { localStorage.setItem('cubed-inspection-settings', JSON.stringify({enabled:inspectionEnabled, seconds:Number(inspectionDuration.value)})); } catch (_) {}
+        inspectionDurationRow.style.opacity = '1';
+        inspectionDuration.disabled = false;
+        if (timerState === 'inspecting' || timerState === 'holding' || timerState === 'ready') {
+          cancelAnimationFrame(inspectionRafId); inspectionStartedAt = 0; inspectionElapsed = 0;
+          setTimerState('idle'); updateTimerDisplay(0);
+        }
+      }
+      $('#openSettings').addEventListener('click', () => settingsBackdrop.classList.add('open'));
+      function closeSettings(){ settingsBackdrop.classList.remove('open'); }
+      $('#closeSettings').addEventListener('click', closeSettings);
+      $('#doneSettings').addEventListener('click', closeSettings);
+      settingsBackdrop.addEventListener('click', event => { if(event.target === settingsBackdrop) closeSettings(); });
+      inspectionToggle.addEventListener('change', () => { applyInspectionSettings(); showToast(inspectionEnabled ? `Inspección activada · ${inspectionSeconds} s` : 'Inspección desactivada'); });
+      inspectionDuration.addEventListener('change', () => { applyInspectionSettings(); showToast(`Inspección de ${inspectionSeconds} segundos`); });
+      applyInspectionSettings();
+      $('#sessionSelect').addEventListener('change', event => {
+        if (timerState === 'running') { event.target.value = activeSession; return; }
+        activeSession = event.target.value;
+        lastSolveId = null; cancelAnimationFrame(inspectionRafId); inspectionStartedAt=0; inspectionElapsed=0; $('#timerDisplay').classList.remove('inspection-count'); updateTimerDisplay(0); setTimerState('idle'); updateTodayLine();
+        refreshScramble();
+        if (activeView === 'progressView') renderProgress();
+      });
+
+      // Navigation
+      function navigate(viewId) {
+        if (timerState === 'running' || timerState === 'inspecting' || timerState === 'holding' || timerState === 'ready') return;
+        activeView = viewId;
+        $$('.view').forEach(view => view.classList.toggle('active', view.id === viewId));
+        $$('.nav-item').forEach(button => button.classList.toggle('active', button.dataset.view === viewId));
+        if (viewId === 'progressView') renderProgress();
+        if (viewId === 'algorithmsView') renderAlgorithms();
+        window.scrollTo({top:0,behavior:'smooth'});
+      }
+      $$('.nav-item').forEach(button => button.addEventListener('click', () => navigate(button.dataset.view)));
+
+      // Progress chart and history
+      function renderProgress() {
+        const all = solves[activeSession] || [];
+        const valid = validSolves(activeSession);
+        const today = validSolves(activeSession,true);
+        const pb = valid.length ? Math.min(...valid.map(s=>s.time+s.penalty)) : null;
+        const avg = average(today);
+        const total = all.length;
+        const values = valid.slice(0,12).reverse().map(s=>s.time+s.penalty);
+        const mean = values.length ? values.reduce((a,b)=>a+b,0)/values.length : 0;
+        const deviation = values.length > 1 ? Math.sqrt(values.reduce((sum,v)=>sum+Math.pow(v-mean,2),0)/values.length) : 0;
+        const consistency = values.length > 1 ? Math.max(0,Math.min(100,Math.round(100 - (deviation/Math.max(mean,1))*100))) : null;
+        $('#pbValue').textContent = pb == null ? '—' : formatTime(pb);
+        $('#avgValue').textContent = avg == null ? '—' : formatTime(avg);
+        $('#totalValue').textContent = String(total);
+        $('#totalFoot').textContent = total === 1 ? 'resolución registrada' : 'resoluciones registradas';
+        $('#consistencyValue').textContent = consistency == null ? '—' : `${consistency}%`;
+        $('#consistencyCaption').textContent = consistency == null ? 'necesitas más resoluciones' : 'regularidad de tus últimos tiempos';
+        $('#consistencyBar').style.width = `${consistency || 0}%`;
+        $('#progressSessionLabel').textContent = sessionNames[activeSession].toUpperCase();
+        $('#chartCount').textContent = values.length ? `${values.length} tiempos` : '0 tiempos';
+        renderChart(values);
+        const history = all.slice(0,10);
+        $('#historyList').innerHTML = history.length ? history.map(s => {
+          const detail = s.dnf ? 'DNF' : s.penalty ? '+2' : 'Limpio';
+          const cls = s.dnf ? 'dnf' : s.penalty ? 'penalty' : '';
+          return `<div class="history-row"><div><div class="history-time">${formatSolve(s)}</div><div class="history-date">${new Date(s.date).toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'})} · ${new Date(s.date).toLocaleDateString('es-CL',{day:'2-digit',month:'short'})}</div></div><span class="history-tag ${cls}">${detail}</span><span class="tiny subtle">${s.sample ? 'Ejemplo' : 'Sesión'}</span></div>`;
+        }).join('') : '<div class="empty-state">Todavía no hay resoluciones. Vuelve al Timer y registra tu primera sesión.</div>';
+      }
+      function renderChart(values) {
+        const svg = $('#progressChart');
+        const empty = $('#chartEmpty');
+        const tooltip = $('#chartTooltip');
+        if (values.length < 2) { svg.style.display='none'; empty.style.display='flex'; return; }
+        svg.style.display='block'; empty.style.display='none'; tooltip.style.display='none';
+        const width=700, height=210, left=34, right=18, top=16, bottom=28;
+        const min=Math.min(...values), max=Math.max(...values), range=Math.max(max-min,100);
+        const low=min-range*.18, high=max+range*.18;
+        const x=i=>left+(i/(values.length-1))*(width-left-right);
+        const y=v=>top+((high-v)/(high-low))*(height-top-bottom);
+        const points=values.map((v,i)=>({x:x(i),y:y(v),v,i}));
+        const path=points.map((p,i)=>`${i?'L':'M'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+        const area=`${path} L ${points[points.length-1].x} ${height-bottom} L ${points[0].x} ${height-bottom} Z`;
+        const grid=[0,1,2].map(i=>{const gy=top+i*(height-top-bottom)/2;return `<line x1="${left}" y1="${gy}" x2="${width-right}" y2="${gy}" stroke="rgba(255,255,255,.07)" stroke-width="1"/><text x="${left-9}" y="${gy+4}" text-anchor="end" fill="#68686e" font-size="10" font-family="JetBrains Mono">${formatTime(Math.round(high-i*(high-low)/2))}</text>`;}).join('');
+        const circles=points.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="4.2" fill="#F5F5F7" stroke="#0A0A0A" stroke-width="2" data-point="${p.i}" data-value="${p.v}" tabindex="0"><title>${formatTime(p.v)}</title></circle>`).join('');
+        svg.innerHTML=`${grid}<path d="${area}" fill="rgba(245,245,247,.055)"/><path d="${path}" fill="none" stroke="#D8D8DE" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>${circles}<text x="${left}" y="${height-5}" fill="#68686e" font-size="10" font-family="Plus Jakarta Sans">Anterior</text><text x="${width-right}" y="${height-5}" text-anchor="end" fill="#68686e" font-size="10" font-family="Plus Jakarta Sans">Reciente</text>`;
+        const showTip = circle => {
+          if (!circle) return;
+          const rect=svg.getBoundingClientRect(); const viewX=Number(circle.getAttribute('cx'))/width*rect.width;
+          tooltip.textContent=formatTime(Number(circle.dataset.value)); tooltip.style.left=`${viewX}px`;
+          tooltip.style.top=`${Number(circle.getAttribute('cy'))/height*rect.height}px`; tooltip.style.display='block';
+        };
+        svg.querySelectorAll('circle[data-point]').forEach(circle=>{
+          circle.addEventListener('pointerenter',()=>showTip(circle));
+          circle.addEventListener('pointermove',()=>showTip(circle));
+          circle.addEventListener('pointerleave',()=>tooltip.style.display='none');
+          circle.addEventListener('focus',()=>showTip(circle));
+          circle.addEventListener('blur',()=>tooltip.style.display='none');
+          circle.addEventListener('click',()=>showTip(circle));
+        });
+      }
+
+      // Algorithm library
+      function invertAlg(alg) {
+        const tokens = String(alg || '').trim().split(/\s+/).filter(Boolean);
+        return tokens.reverse().map(token => {
+          if (token.endsWith('2')) return token;
+          if (token.endsWith("'")) return token.slice(0,-1);
+          return token + "'";
+        }).join(' ');
+      }
+      function setTwisty(player, solveAlg, setupAlg) {
+        if (!player) return;
+        player.setAttribute('puzzle','3x3x3');
+        player.setAttribute('background','none');
+        player.setAttribute('control-panel','none');
+        player.setAttribute('hint-facelets','none');
+        player.setAttribute('visualization','3D');
+        player.setAttribute('experimental-setup-anchor','start');
+        player.setAttribute('alg',solveAlg || '');
+        player.setAttribute('experimental-setup-alg',setupAlg || '');
+      }
+      function getFilteredAlgorithms() {
+        const query=currentQuery.trim().toLowerCase();
+        return algorithms.filter(item=>{
+          const categoryMatch=selectedFilter==='all' || (selectedFilter==='mine' ? item.mine : item.category===selectedFilter);
+          if (!categoryMatch) return false;
+          if (!query) return true;
+          return [item.name,item.category,item.note,...item.algorithms,...item.tags].join(' ').toLowerCase().includes(query);
+        });
+      }
+      function renderAlgorithms() {
+        const list=getFilteredAlgorithms();
+        const grid=$('#algoGrid');
+        if (!list.length) { grid.innerHTML='<div class="algo-empty">No encontramos casos con esa búsqueda.<br><span class="tiny">Prueba con otro nombre, movimiento o mnemotecnia.</span></div>'; return; }
+        grid.innerHTML=list.map(item=>{
+          const alg=item.algorithms[item.variant % item.algorithms.length];
+          const mnemonicHit=currentQuery.trim() && item.note.toLowerCase().includes(currentQuery.trim().toLowerCase());
+          const safeAlg=esc(alg);
+          const nameRegex=currentQuery.trim() ? new RegExp(`(${escapeRegExp(currentQuery.trim())})`,'ig') : null;
+          const nameHtml=nameRegex ? esc(item.name).replace(nameRegex,'<span class="highlighted-match">$1</span>') : esc(item.name);
+          const noteHtml=esc(item.note);
+          return `<article class="card algo-card" data-id="${esc(item.id)}">
+            <div class="algo-card-top"><div><div class="algo-title">${nameHtml}</div><div class="tiny subtle" style="margin-top:4px">${item.mine?'Creado por ti':'Caso clásico'}</div></div><span class="algo-category">${esc(item.category)}</span></div>
+            <div class="algo-card-main"><div class="cube-preview"><twisty-player class="algorithm-player" puzzle="3x3x3" alg="${safeAlg}" experimental-setup-alg="${esc(invertAlg(alg))}" experimental-setup-anchor="start" background="none" control-panel="none" hint-facelets="none" visualization="3D"></twisty-player></div><div><div class="algorithm-index">Variante ${item.variant+1} / ${item.algorithms.length}</div><div class="algorithm-text">${safeAlg}</div><div class="tiny subtle" style="margin-top:9px">${item.algorithms.length} alternativas guardadas</div></div></div>
+            <div class="mnemonic ${mnemonicHit?'hit':''}">${mnemonicHit?'<span style="font-size:9px;display:block;letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px">Coincidencia en mnemotecnia</span>':''}${noteHtml}</div>
+            <div class="algo-card-footer"><div class="algo-tags">${item.tags.slice(0,3).map(tag=>`<span class="tag">${esc(tag)}</span>`).join('')}</div><div class="card-actions"><button class="text-action play-action" data-action="play">▶ Play</button><button class="text-action" data-action="variant">Otra variante ↻</button></div></div>
+          </article>`;
+        }).join('');
+      }
+      function escapeRegExp(value) { return value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }
+      $('#algoSearch').addEventListener('input', event => {
+        currentQuery=event.target.value;
+        $('#clearSearch').style.display=currentQuery?'block':'none';
+        renderAlgorithms();
+      });
+      $('#clearSearch').addEventListener('click',()=>{ $('#algoSearch').value=''; currentQuery=''; $('#clearSearch').style.display='none'; renderAlgorithms(); $('#algoSearch').focus(); });
+      $('#algoFilters').addEventListener('click',event=>{
+        const button=event.target.closest('[data-filter]'); if(!button)return;
+        selectedFilter=button.dataset.filter;
+        $$('#algoFilters .pill').forEach(p=>p.classList.toggle('active',p===button)); renderAlgorithms();
+      });
+      $('#algoGrid').addEventListener('click',event=>{
+        const button=event.target.closest('[data-action]'); if(!button)return;
+        const card=button.closest('.algo-card'); const item=algorithms.find(a=>a.id===card?.dataset.id); if(!item)return;
+        if(button.dataset.action==='variant') { item.variant=(item.variant+1)%item.algorithms.length; renderAlgorithms(); }
+        if(button.dataset.action==='play') {
+          const player=$('.algorithm-player',card);
+          try { if (typeof player?.play==='function') player.play(); else if (player?.timeline?.play) player.timeline.play(); else showToast('Vista 3D lista: usa los controles del cubo cuando estén disponibles.'); }
+          catch { showToast('No se pudo iniciar la animación del cubo.'); }
+        }
+      });
+
+      // Editor
+      function openEditor() {
+        editing=true; editorMoves=[]; $('#editorTitle').textContent='Crear un caso';
+        $('#caseName').value=''; $('#caseCategory').value='OLL'; $('#caseTags').value=''; $('#caseNote').value=''; $('#caseAutocomplete').value='';
+        $('#editorAlgInput').value=''; $('#caseSuggestions').classList.remove('show');
+        stickers=Array(9).fill('#FACC15'); renderStickers();
+        setTwisty($('#editorCube'),'',''); $('#editorBackdrop').classList.add('open'); document.body.style.overflow='hidden';
+        setTimeout(()=>$('#caseName').focus(),100);
+      }
+      function closeEditor() { $('#editorBackdrop').classList.remove('open'); document.body.style.overflow=''; editing=false; }
+      $('#openEditor').addEventListener('click',openEditor);
+      $('#closeEditor').addEventListener('click',closeEditor);
+      $('#cancelEditor').addEventListener('click',closeEditor);
+      $('#editorBackdrop').addEventListener('click',event=>{ if(event.target===$('#editorBackdrop')) closeEditor(); });
+      document.addEventListener('keydown',event=>{if(event.key==='Escape' && $('#editorBackdrop').classList.contains('open'))closeEditor();});
+      function readEditorMoves() { return $('#editorAlgInput').value.trim().split(/\s+/).filter(Boolean); }
+      function setEditorAlg(value) {
+        $('#editorAlgInput').value=value;
+        editorMoves=readEditorMoves();
+        // The setup sequence is applied directly so the cube previews the state produced by the entered moves.
+        setTwisty($('#editorCube'),'',value);
+        $('#editorPreviewStatus').textContent=editorMoves.length?`${editorMoves.length} movimiento${editorMoves.length===1?'':'s'} en la vista previa.`:'El cubo está resuelto.';
+      }
+      $('#editorAlgInput').addEventListener('input',()=>{
+        editorMoves=readEditorMoves();
+        setTwisty($('#editorCube'),'',$('#editorAlgInput').value.trim());
+        $('#editorPreviewStatus').textContent=editorMoves.length?`${editorMoves.length} movimiento${editorMoves.length===1?'':'s'} en la vista previa.`:'El cubo está resuelto.';
+      });
+      $('#padGrid').addEventListener('click',event=>{
+        const button=event.target.closest('button');if(!button)return;
+        if(button.dataset.move) { const moves=readEditorMoves(); moves.push(button.dataset.move); setEditorAlg(moves.join(' ')); }
+        if(button.dataset.mod) {
+          const moves=readEditorMoves(); if(!moves.length){showToast('Primero añade un movimiento.');return;}
+          const last=moves[moves.length-1].replace(/[2']$/,'');
+          moves[moves.length-1]=last+(button.dataset.mod==='prime' ? "'" : '2'); setEditorAlg(moves.join(' '));
+        }
+        if(button.dataset.action==='undo') { const moves=readEditorMoves(); moves.pop(); setEditorAlg(moves.join(' ')); }
+        if(button.dataset.action==='clear') setEditorAlg('');
+        if(button.dataset.action==='invert') { const moves=readEditorMoves(); setEditorAlg(invertAlg(moves.join(' '))); }
+      });
+      $('#copyAlg').addEventListener('click',async()=>{
+        const value=$('#editorAlgInput').value.trim(); if(!value)return showToast('No hay algoritmo para copiar.');
+        try{await navigator.clipboard.writeText(value);showToast('Algoritmo copiado.');}catch{showToast('El portapapeles no está disponible en este contexto.');}
+      });
+      $('#saveCase').addEventListener('click',()=>{
+        const name=$('#caseName').value.trim(); const category=$('#caseCategory').value; const alg=$('#editorAlgInput').value.trim();
+        if(!name){showToast('Escribe un nombre para el caso.');$('#caseName').focus();return;}
+        if(!alg){showToast('Añade al menos un movimiento.');$('#editorAlgInput').focus();return;}
+        const tags=$('#caseTags').value.split(',').map(v=>v.trim()).filter(Boolean);
+        const item={id:`mine-${Date.now()}`,name,category,note:$('#caseNote').value.trim()||'Sin mnemotecnia todavía.',tags,algorithms:[alg],variant:0,mine:true};
+        algorithms.unshift(item); selectedFilter='mine';
+        $$('#algoFilters .pill').forEach(p=>p.classList.toggle('active',p.dataset.filter==='mine'));
+        closeEditor(); renderAlgorithms(); showToast('Caso guardado en tu biblioteca.');
+      });
+      $('#caseAutocomplete').addEventListener('input',event=>{
+        const q=event.target.value.trim().toLowerCase(); const suggestions=algorithms.filter(item=>item.name.toLowerCase().includes(q)).slice(0,5);
+        const box=$('#caseSuggestions');
+        if(!q||!suggestions.length){box.classList.remove('show');box.innerHTML='';return;}
+        box.innerHTML=suggestions.map(item=>`<button type="button" class="suggestion" data-id="${esc(item.id)}"><span>${esc(item.name)}</span><small>${esc(item.category)}</small></button>`).join('');box.classList.add('show');
+      });
+      $('#caseSuggestions').addEventListener('click',event=>{
+        const button=event.target.closest('[data-id]');if(!button)return;
+        const item=algorithms.find(a=>a.id===button.dataset.id);if(!item)return;
+        $('#caseAutocomplete').value=item.name;$('#caseName').value=item.name;$('#caseCategory').value=item.category==='PLL'||item.category==='OLL'?item.category:'Otro';
+        $('#caseTags').value=item.tags.join(', ');$('#caseNote').value=item.note;setEditorAlg(item.algorithms[item.variant]);$('#caseSuggestions').classList.remove('show');
+      });
+      document.addEventListener('click',event=>{if(!event.target.closest('.autocomplete'))$('#caseSuggestions').classList.remove('show');});
+
+      const paintPalette=['#FACC15','#FFFFFF','#EF4444','#F97316','#10B981','#3B82F6'];
+      function renderStickers(){
+        $('#stickerGrid').innerHTML=stickers.map((color,index)=>`<button class="sticker" data-sticker="${index}" style="background:${color}" aria-label="Sticker ${index+1}"></button>`).join('');
+        $('#paintColors').innerHTML=paintPalette.map(color=>`<button class="color-dot ${color===selectedPaintColor?'selected':''}" data-color="${color}" style="background:${color}" aria-label="Color ${color}"></button>`).join('');
+      }
+      $('#togglePaint').addEventListener('click',()=>{ $('#paintArea').classList.toggle('show'); $('#togglePaint span').textContent=$('#paintArea').classList.contains('show')?'−':'＋'; });
+      $('#stickerGrid').addEventListener('click',event=>{const button=event.target.closest('[data-sticker]');if(!button)return;stickerSelection=Number(button.dataset.sticker);stickers[stickerSelection]=selectedPaintColor;renderStickers();});
+      $('#paintColors').addEventListener('click',event=>{const button=event.target.closest('[data-color]');if(!button)return;selectedPaintColor=button.dataset.color;stickers[stickerSelection]=selectedPaintColor;renderStickers();});
+
+      let toastTimeout=0;
+      function showToast(message){const toast=$('#toast');toast.textContent=message;toast.classList.add('show');clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>toast.classList.remove('show'),2200);}
+
+      // Boot
+      refreshScramble(); updateTodayLine(); renderAlgorithms(); renderStickers();
+      if ('customElements' in window) {
+        customElements.whenDefined('twisty-player').then(()=>{
+          // Apply the latest scramble after cubing.js has upgraded the element;
+          // this avoids the preview staying blank when the page loads quickly.
+          applyScrambleToNet();
+          if (activeView==='algorithmsView') renderAlgorithms();
+        }).catch(()=>{});
+      }
+    })();
+  </script>
+</body>
+</html>
