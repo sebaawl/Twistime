@@ -91,7 +91,7 @@
     .timer-stage:focus { outline:none; }
     .header-inspection { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:10px; font-weight:650; letter-spacing:.07em; text-transform:uppercase; white-space:nowrap; cursor:pointer; }
     .header-inspection .switch { transform:scale(.82); transform-origin:center; }
-    .timer-display { font-size:clamp(82px,15vw,150px); line-height:1; font-weight:500; letter-spacing:-.095em; color:var(--white); transition:color .14s ease, transform .32s cubic-bezier(.2,.8,.2,1); text-align:center; transform:scale(1); transform-origin:center; will-change:transform; }
+    .timer-display { font-family:'Helvetica Now Text', Helvetica, Arial, sans-serif; font-size:clamp(82px,15vw,150px); line-height:1; font-weight:700; letter-spacing:-.095em; color:var(--white); transition:color .14s ease, transform .32s cubic-bezier(.2,.8,.2,1); text-align:center; transform:scale(1); transform-origin:center; will-change:transform; }
     .timer-display.holding { color:var(--amber); transform:scale(.86); }
     .timer-display.inspection-hold { animation:inspectionPress .32s ease-in-out infinite alternate; }
     @keyframes inspectionPress { from { transform:scale(.84) translateX(-1px) rotate(-.25deg); } to { transform:scale(.76) translateX(1px) rotate(.25deg); } }
