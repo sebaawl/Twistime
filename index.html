@@ -44,7 +44,7 @@
     .scramble { appearance:none; border:0; padding:0; background:transparent; cursor:pointer; }
     .scramble:hover { color:#fff; }
     .scramble-modal { width:min(100%,480px); background:#111; border:1px solid var(--line-strong); border-radius:22px; box-shadow:0 24px 100px rgba(0,0,0,.65); padding:22px; }
-    .scramble-modal-player { display:block; width:100%; height:245px; margin:12px auto 4px; --twisty-player-background:transparent; }
+    .scramble-modal-player { display:flex; align-items:center; justify-content:center; width:100%; min-height:245px; margin:12px auto 4px; } .scramble-modal-player svg { width:min(100%,390px); height:auto; display:block; }
     .scramble-modal-alg { color:#E3E3E8; font-family:var(--mono); font-size:12px; line-height:1.9; text-align:center; overflow-wrap:anywhere; margin-top:12px; }
     .brand-mark { width:27px; height:27px; display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); gap:2px; transform:rotate(-8deg); }
     .brand-mark i { border-radius:2px; background:#F5F5F7; opacity:.92; }
@@ -382,7 +382,7 @@
   <div class="modal-backdrop" id="scrambleBackdrop" role="dialog" aria-modal="true" aria-labelledby="scrambleModalTitle">
     <div class="scramble-modal">
       <div class="modal-header"><div><div class="eyebrow">Vista del cubo</div><h2 id="scrambleModalTitle">Estado tras scramble</h2></div><button class="icon-btn" id="closeScramble" aria-label="Cerrar estado del cubo">✕</button></div>
-      <twisty-player id="scrambleModalNet" class="scramble-modal-player" puzzle="3x3x3" alg="" experimental-setup-anchor="start" background="none" control-panel="none" hint-facelets="none" visualization="2D"></twisty-player>
+      <div id="scrambleModalNet" class="scramble-modal-player" role="img" aria-label="Desarrollo 2D del cubo tras aplicar el scramble"></div>
       <p class="scramble-modal-alg" id="scrambleModalAlg"></p>
       <p class="scramble-cube-note" style="text-align:center;margin-top:8px">Vista extendida · amarillo arriba</p>
     </div>
@@ -495,20 +495,51 @@
         }
         return moves.join(' ');
       }
+      // Independent SVG cube net: works even when the external twisty-player library fails to load.
+      function drawScrambleNet(sequence) {
+        const faces = {
+          U:{n:[0,1,0],r:[1,0,0],d:[0,0,1],origin:[3,0],color:'#FFFFFF'},
+          L:{n:[-1,0,0],r:[0,0,1],d:[0,-1,0],origin:[0,3],color:'#F97316'},
+          F:{n:[0,0,1],r:[1,0,0],d:[0,-1,0],origin:[3,3],color:'#10B981'},
+          R:{n:[1,0,0],r:[0,0,-1],d:[0,-1,0],origin:[6,3],color:'#EF4444'},
+          B:{n:[0,0,-1],r:[-1,0,0],d:[0,-1,0],origin:[9,3],color:'#3B82F6'},
+          D:{n:[0,-1,0],r:[1,0,0],d:[0,0,-1],origin:[3,6],color:'#FACC15'}
+        };
+        const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+        const stickers=[];
+        for(const [face,f] of Object.entries(faces)) for(let row=0;row<3;row++) for(let col=0;col<3;col++)
+          stickers.push({p:f.n.map((v,i)=>v+(col-1)*f.r[i]+(row-1)*f.d[i]),n:[...f.n],color:f.color});
+        const rotate=(v,axis,dir)=>{
+          const [x,y,z]=v;
+          if(axis===0)return [x,dir===1?-z:z,dir===1?y:-y];
+          if(axis===1)return [dir===1?z:-z,y,dir===1?-x:x];
+          return [dir===1?-y:y,dir===1?x:-x,z];
+        };
+        for(const token of sequence.trim().split(/\\s+/)){
+          const face=token[0],f=faces[face];if(!f)continue;
+          const axis=f.n.findIndex(v=>v!==0),side=f.n[axis];
+          const turns=token.includes('2')?2:1;
+          const dir=(token.includes("'")?1:-1)*side;
+          for(let turn=0;turn<turns;turn++)for(const sticker of stickers){
+            if(sticker.p[axis]!==side)continue;
+            sticker.p=rotate(sticker.p,axis,dir);
+            sticker.n=rotate(sticker.n,axis,dir);
+          }
+        }
+        const cells=stickers.map(sticker=>{
+          const f=Object.values(faces).find(face=>dot(face.n,sticker.n)===1);
+          if(!f)return '';
+          const relative=sticker.p.map((v,i)=>v-f.n[i]);
+          const col=dot(relative,f.r)+1,row=dot(relative,f.d)+1;
+          const x=(f.origin[0]+col)*24+2,y=(f.origin[1]+row)*24+2;
+          return `<rect x="${x}" y="${y}" width="20" height="20" rx="3" fill="${sticker.color}"/>`;
+        }).join('');
+        const target=$('#scrambleModalNet');
+        if(target)target.innerHTML=`<svg viewBox="0 0 288 216" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g>${cells}</g></svg>`;
+      }
       function applyScrambleToNet() {
         if (!scramble) return;
-        // Keep the modal preview synchronized with the current scramble.
-        const nets = [$('#scrambleModalNet')].filter(Boolean);
-        for (const net of nets) {
-          net.setAttribute('experimental-setup-anchor', 'start');
-          net.setAttribute('visualization', '2D');
-          if (customElements.get('twisty-player')) {
-            net.experimentalSetupAnchor = 'start';
-            net.experimentalSetupAlg = scramble;
-            net.alg = '';
-            net.visualization = '2D';
-          } else { net.setAttribute('experimental-setup-alg', scramble); }
-        }
+        drawScrambleNet(scramble);
         const modalAlg = $('#scrambleModalAlg');
         if (modalAlg) modalAlg.textContent = scramble;
       }
