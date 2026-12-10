@@ -43,8 +43,8 @@
     .settings-brand { margin-bottom:18px; font-size:17px; }
     .scramble { appearance:none; border:0; padding:0; background:transparent; cursor:pointer; }
     .scramble:hover { color:#fff; }
-    .scramble-modal { width:min(100%,480px); background:#111; border:1px solid var(--line-strong); border-radius:22px; box-shadow:0 24px 100px rgba(0,0,0,.65); padding:22px; }
-    .scramble-modal-player { display:flex; align-items:center; justify-content:center; width:100%; min-height:245px; margin:12px auto 4px; } .scramble-modal-player svg { width:min(100%,390px); height:auto; display:block; }
+    .scramble-modal { width:min(100%,760px); background:#111; border:1px solid var(--line-strong); border-radius:22px; box-shadow:0 24px 100px rgba(0,0,0,.65); padding:22px; }
+    .scramble-views{display:grid;grid-template-columns:1.15fr 1fr;gap:20px;align-items:center;margin:22px 0 12px}.scramble-view-label{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:center;margin-bottom:12px}.scramble-modal-player{display:flex;align-items:center;justify-content:center;width:100%;min-height:260px}.scramble-modal-player svg{width:100%;max-width:390px;height:auto;display:block}.scramble-3d-stage{height:260px;display:flex;align-items:center;justify-content:center;perspective:700px;touch-action:none;cursor:grab;user-select:none}.scramble-3d-stage:active{cursor:grabbing}.scramble-3d-cube{position:relative;width:132px;height:132px;transform-style:preserve-3d;transform:rotateX(-25deg) rotateY(-35deg)}.scramble-3d-face{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:3px;padding:4px;background:#141414;border:1px solid #333;backface-visibility:visible}.scramble-3d-face i{display:block;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}.scramble-3d-face[data-face="F"]{transform:translateZ(66px)}.scramble-3d-face[data-face="B"]{transform:rotateY(180deg) translateZ(66px)}.scramble-3d-face[data-face="R"]{transform:rotateY(90deg) translateZ(66px)}.scramble-3d-face[data-face="L"]{transform:rotateY(-90deg) translateZ(66px)}.scramble-3d-face[data-face="U"]{transform:rotateX(90deg) translateZ(66px)}.scramble-3d-face[data-face="D"]{transform:rotateX(-90deg) translateZ(66px)}@media(max-width:620px){.scramble-views{grid-template-columns:1fr;gap:6px}.scramble-modal-player,.scramble-3d-stage{min-height:210px;height:210px}.scramble-modal{max-height:90vh;overflow-y:auto}}
     .scramble-modal-alg { color:#E3E3E8; font-family:var(--mono); font-size:12px; line-height:1.9; text-align:center; overflow-wrap:anywhere; margin-top:12px; }
     .brand-mark { width:27px; height:27px; display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); gap:2px; transform:rotate(-8deg); }
     .brand-mark i { border-radius:2px; background:#F5F5F7; opacity:.92; }
@@ -382,9 +382,9 @@
   <div class="modal-backdrop" id="scrambleBackdrop" role="dialog" aria-modal="true" aria-labelledby="scrambleModalTitle">
     <div class="scramble-modal">
       <div class="modal-header"><div><div class="eyebrow">Vista del cubo</div><h2 id="scrambleModalTitle">Estado tras scramble</h2></div><button class="icon-btn" id="closeScramble" aria-label="Cerrar estado del cubo">✕</button></div>
-      <div id="scrambleModalNet" class="scramble-modal-player" role="img" aria-label="Desarrollo 2D del cubo tras aplicar el scramble"></div>
+      <div class="scramble-views"><div><div class="scramble-view-label">Plantilla 2D</div><div id="scrambleModalNet" class="scramble-modal-player" role="img" aria-label="Desarrollo 2D del cubo tras aplicar el scramble"></div></div><div><div class="scramble-view-label">Cubo 3D · arrastra para girar</div><div id="scramble3dStage" class="scramble-3d-stage" aria-label="Cubo 3D interactivo"><div id="scramble3dCube" class="scramble-3d-cube"></div></div></div></div>
       <p class="scramble-modal-alg" id="scrambleModalAlg"></p>
-      <p class="scramble-cube-note" style="text-align:center;margin-top:8px">Vista extendida · amarillo arriba</p>
+      <p class="scramble-cube-note" style="text-align:center;margin-top:8px">Arrastra el cubo 3D para explorar todas sus caras</p>
     </div>
   </div>
 
@@ -515,7 +515,7 @@
           if(axis===1)return [dir===1?z:-z,y,dir===1?-x:x];
           return [dir===1?-y:y,dir===1?x:-x,z];
         };
-        for(const token of sequence.trim().split(/\\s+/)){
+        for(const token of sequence.trim().split(/\s+/)){
           const face=token[0],f=faces[face];if(!f)continue;
           const axis=f.n.findIndex(v=>v!==0),side=f.n[axis];
           const turns=token.includes('2')?2:1;
@@ -526,17 +526,30 @@
             sticker.n=rotate(sticker.n,axis,dir);
           }
         }
+        const faceStickers={U:Array(9),L:Array(9),F:Array(9),R:Array(9),B:Array(9),D:Array(9)};
         const cells=stickers.map(sticker=>{
           const f=Object.values(faces).find(face=>dot(face.n,sticker.n)===1);
           if(!f)return '';
           const relative=sticker.p.map((v,i)=>v-f.n[i]);
           const col=dot(relative,f.r)+1,row=dot(relative,f.d)+1;
+          const faceKey=Object.keys(faces).find(key=>faces[key]===f);
+          faceStickers[faceKey][row*3+col]=sticker.color;
           const x=(f.origin[0]+col)*24+2,y=(f.origin[1]+row)*24+2;
           return `<rect x="${x}" y="${y}" width="20" height="20" rx="3" fill="${sticker.color}"/>`;
         }).join('');
         const target=$('#scrambleModalNet');
         if(target)target.innerHTML=`<svg viewBox="0 0 288 216" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g>${cells}</g></svg>`;
+        const cube=$('#scramble3dCube');
+        if(cube)cube.innerHTML=Object.entries(faceStickers).map(([face,colors])=>`<div class="scramble-3d-face" data-face="${face}">${colors.map(color=>`<i style="background:${color||'#222'}"></i>`).join('')}</div>`).join('');
       }
+      let cubeAngleX=-25,cubeAngleY=-35;
+      function updateCubeRotation(){const cube=$('#scramble3dCube');if(cube)cube.style.transform=`rotateX(${cubeAngleX}deg) rotateY(${cubeAngleY}deg)`;}
+      const cubeStage=$('#scramble3dStage');
+      let cubeDrag=null;
+      cubeStage.addEventListener('pointerdown',e=>{cubeDrag={x:e.clientX,y:e.clientY,ax:cubeAngleX,ay:cubeAngleY};cubeStage.setPointerCapture(e.pointerId);});
+      cubeStage.addEventListener('pointermove',e=>{if(!cubeDrag)return;cubeAngleX=cubeDrag.ax-(e.clientY-cubeDrag.y)*.55;cubeAngleY=cubeDrag.ay+(e.clientX-cubeDrag.x)*.55;updateCubeRotation();});
+      cubeStage.addEventListener('pointerup',()=>{cubeDrag=null;});
+      cubeStage.addEventListener('pointercancel',()=>{cubeDrag=null;});
       function applyScrambleToNet() {
         if (!scramble) return;
         drawScrambleNet(scramble);
